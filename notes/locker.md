@@ -1,3 +1,1 @@
-# Locker
-
-Locker code B217. Do not tell Sam.
+﻿Locker code B217. Keep it secret.

@@ -160,22 +160,6 @@ def rrf_scores(rankings, k=60):
     return votes
 
 
-def recall_at_k(results, right, k=5):
-    """Of the right pages, the share found in the top k (lab-s3v2-score-search)."""
-    if not right:
-        return 0.0
-    return len(set(results[:k]) & set(right)) / len(set(right))
-
-
-def reciprocal_rank(results, right):
-    """1 / the position of the FIRST right page, positions from 1; 0 when none is found."""
-    right = set(right)
-    for place, name in enumerate(results, start=1):
-        if name in right:
-            return 1.0 / place
-    return 0.0
-
-
 def hybrid(question, k=5, depth=50):
     """Hybrid search: keyword and meaning merged by place with RRF (k = 60), the k best file names."""
     votes = rrf_scores(

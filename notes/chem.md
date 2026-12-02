@@ -1,3 +1,1 @@
-# Chemistry
-
-The chem test moved to Thursday, room 12. Bring a calculator.
+﻿Assessment on AI Engineering is scheduled for Thursday at 10 AM.
