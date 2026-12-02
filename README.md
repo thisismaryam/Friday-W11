@@ -7,6 +7,8 @@ FRIDAY takes a natural language question and returns the five most relevant note
 
 ## How it works (Architecture)
 
+![Architecture Diagram](docs/diagram.png)
+
 ```text
 notes/*.md, *.txt
         │
@@ -27,15 +29,14 @@ notes/*.md, *.txt
                             ├──► rrf_scores(k=60) ──► hybrid(question) ──► top 5 files
                     list B ─┘
 
-## Scoreboard
+Scoreboard
+searcher	recall@5	MRR
+keyword	0.67	0.50
+meaning	0.67	0.50
+hybrid	1.00	0.57
+What surprised me: Hybrid search didn't just win by a little — it hit a perfect 1.00 recall, meaning it found every right page in the top 5. Keyword and meaning search each only got 0.67, so merging them fixed the blind spots each one had on its own.
 
-| searcher | recall@5 | MRR |
-|---|---|---|
-| keyword | 0.67 | 0.50 |
-| meaning | 0.67 | 0.50 |
-| hybrid | 1.00 | 0.57 |
+Where keyword won: "What was the password or access code I saved for my project?" — BM25 found locker.md first because it matched the exact token "code".
+Where meaning won: "What health symptoms or concerns have I previously written down?" — No exact words matched, but the vectors put health.md and running.md in the top results.
 
-**What surprised me:** Hybrid search didn't just win by a little — it hit a perfect 1.00 recall, meaning it found *every* right page in the top 5. Keyword and meaning search each only got 0.67, so merging them fixed the blind spots each one had on its own.
 
-**Where keyword won:** "What was the password or access code I saved for my project?" — BM25 found `locker.md` first because it matched the exact token "code".
-**Where meaning won:** "What health symptoms or concerns have I previously written down?" — No exact words matched, but the vectors put `health.md` and `running.md` in the top results.
