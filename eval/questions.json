@@ -1,0 +1,6 @@
+[
+  {"question": "when is the chem test?", "files": ["chem.md"]},
+  {"question": "what is my locker code?", "files": ["locker.md"]},
+  {"question": "how long does the dough rest?", "files": ["pizza.md"]},
+  {"question": "what did I write about Mars?", "files": []}
+]
