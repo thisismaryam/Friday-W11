@@ -15,8 +15,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-NOTES = "notes"            # your notes folder. If notes/ stays out of Git, point NOTES at "sample/" for your own runs
-PINS = "pins.json"         # the page embeddings, saved once (add it to .gitignore if your notes are private)
+# your notes folder. If notes/ stays out of Git, point NOTES at "sample/" for your own runs
+NOTES = "notes"
+# the page embeddings, saved once (add it to .gitignore if your notes are private)
+PINS = "pins.json"
 MODEL = "all-MiniLM-L6-v2"
 
 _pages = None    # {file name: text}, read on the first search, then kept
@@ -28,8 +30,9 @@ _model = None
 def load_notes(folder=NOTES):
     """Every .md and .txt file in folder, as {file name: text}."""
     pages = {}
-    # TODO 1 (deck s3-w11-d3, note "Pin once, keep the pins"): go through sorted(Path(folder).glob("*.md")) and then
-    #   sorted(Path(folder).glob("*.txt")), and for each path p put p.read_text(encoding="utf-8") in pages[p.name].
+    for pattern in ("*.md", "*.txt"):
+        for p in sorted(Path(folder).glob(pattern)):
+            pages[p.name] = p.read_text(encoding="utf-8")
     return pages
 
 
@@ -48,17 +51,35 @@ def tokenize(text):
 
 def build_index(notes):
     """Everything BM25 needs, counted once: {"N", "df", "tf", "len", "avgdl"}."""
-    # TODO 2 (deck s3-w11-d2 and lab-s3v2-bm25): copy build_index from your BM25 lab. df counts PAGES:
-    #   df.update(set(words)).
-    return {"N": 0, "df": {}, "tf": {}, "len": {}, "avgdl": 0.0}
+    tf = {}
+    df = Counter()
+    length = {}
+    for name, text in notes.items():
+        words = tokenize(text)
+        tf[name] = Counter(words)
+        df.update(set(words))
+        length[name] = len(words)
+    N = len(notes)
+    avgdl = (sum(length.values()) / N) if N else 0.0
+    return {"N": N, "df": dict(df), "tf": tf, "len": length, "avgdl": avgdl}
 
 
 def bm25(question, page, index, k1=1.5, b=0.75):
     """One page's BM25 score for the question."""
-    # TODO 3 (deck s3-w11-d2, fill "bm25-term", and lab-s3v2-bm25): for each different question word on the page,
-    #   add rarity * tf * (k1 + 1) / (tf + k1 * (1 - b + b * length / avgdl)),
-    #   where rarity = math.log(1 + (N - df + 0.5) / (df + 0.5)).
-    return 0.0
+    N = index["N"]
+    df = index["df"]
+    tf = index["tf"][page]
+    dl = index["len"][page]
+    avgdl = index["avgdl"] or 1.0
+    score = 0.0
+    for word in set(tokenize(question)):
+        if word not in tf:
+            continue
+        f = tf[word]
+        n = df.get(word, 0)
+        rarity = math.log(1 + (N - n + 0.5) / (n + 0.5))
+        score += rarity * f * (k1 + 1) / (f + k1 * (1 - b + b * dl / avgdl))
+    return score
 
 
 def keyword(question, k=5):
@@ -94,32 +115,71 @@ def page_pins():
     """{file name: vector} for every page: embedded once and saved in PINS, then loaded from PINS."""
     global _pins
     if _pins is None:
-        _pins = {}
-        # TODO 4 (deck s3-w11-d3, note "Pin once, keep the pins"): if Path(PINS) exists, load it with json.load and,
-        #   when its names match the pages you have now, keep it in _pins. Otherwise embed every page in one call,
-        #   embed([text for each page]), put {name: vector} in _pins, and save it with json.dump into PINS.
+        current = pages()
+        if Path(PINS).exists():
+            try:
+                with open(PINS, encoding="utf-8") as f:
+                    saved = json.load(f)
+                if set(saved) == set(current):
+                    _pins = saved
+                    return _pins
+            except (json.JSONDecodeError, OSError):
+                pass
+        names = list(current)
+        vectors = embed([current[n] for n in names])
+        _pins = dict(zip(names, vectors))
+        try:
+            with open(PINS, "w", encoding="utf-8") as f:
+                json.dump(_pins, f)
+        except OSError:
+            pass
     return _pins
 
 
 def meaning(question, k=5):
     """Meaning search: the k file names whose pins point most like the question's, best first."""
-    # TODO 5 (deck s3-w11-d3, spot "worst-first", and lab-s3v2-meaning-search): embed the question (one text), score
-    #   every pin in page_pins() with cosine, sort with the highest first, and return the top k names.
-    return []
+    pins = page_pins()
+    if not pins:
+        return []
+    q_vec = embed([question])[0]
+    scored = [(name, cosine(q_vec, vec)) for name, vec in pins.items()]
+    scored.sort(key=lambda x: (-x[1], x[0]))
+    return [name for name, s in scored[:k]]
 
 
 def rrf_scores(rankings, k=60):
     """Reciprocal rank fusion: a page at place p (1 = best) in a list earns 1 / (k + p); add its votes up."""
     votes = {}
-    # TODO 6 (deck s3-w11-d5, fill "rrf-fill", and lab-s3v2-hybrid-budget): for each ranking, go through it with
-    #   enumerate(ranking, start=1) and add 1 / (k + place) to votes[page]. A page listed twice in one ranking
-    #   counts once, at its first place.
+    for ranking in rankings:
+        seen = set()
+        for place, page in enumerate(ranking, start=1):
+            if page in seen:
+                continue
+            seen.add(page)
+            votes[page] = votes.get(page, 0.0) + 1.0 / (k + place)
     return votes
+
+
+def recall_at_k(results, right, k=5):
+    """Of the right pages, the share found in the top k (lab-s3v2-score-search)."""
+    if not right:
+        return 0.0
+    return len(set(results[:k]) & set(right)) / len(set(right))
+
+
+def reciprocal_rank(results, right):
+    """1 / the position of the FIRST right page, positions from 1; 0 when none is found."""
+    right = set(right)
+    for place, name in enumerate(results, start=1):
+        if name in right:
+            return 1.0 / place
+    return 0.0
 
 
 def hybrid(question, k=5, depth=50):
     """Hybrid search: keyword and meaning merged by place with RRF (k = 60), the k best file names."""
-    votes = rrf_scores([keyword(question, depth), meaning(question, depth)], k=60)
+    votes = rrf_scores(
+        [keyword(question, depth), meaning(question, depth)], k=60)
     fused = sorted(votes.items(), key=lambda x: (-x[1], x[0]))
     return [name for name, v in fused[:k]]
 
@@ -129,6 +189,7 @@ if __name__ == "__main__":
     if not question:
         sys.exit('Ask a question: python search.py "when is the chem test?"')
     if not os.path.isdir(NOTES):
-        sys.exit(f"No {NOTES}/ folder here: copy your notes into it (one file per note), or change NOTES at the top")
+        sys.exit(
+            f"No {NOTES}/ folder here: copy your notes into it (one file per note), or change NOTES at the top")
     for name, search in (("keyword", keyword), ("meaning", meaning), ("hybrid", hybrid)):
         print(f"{name}: " + ", ".join(search(question, 5)))

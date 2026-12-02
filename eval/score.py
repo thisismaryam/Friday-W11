@@ -11,7 +11,8 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)   # so "import search" finds search.py when this file runs as a script
+# so "import search" finds search.py when this file runs as a script
+sys.path.insert(0, ROOT)
 import search  # noqa: E402
 
 QUESTIONS = os.path.join(ROOT, "eval", "questions.json")
@@ -19,13 +20,19 @@ QUESTIONS = os.path.join(ROOT, "eval", "questions.json")
 
 def recall_at_k(results, right, k=5):
     """Of the right pages, the share found in the top k (lab-s3v2-score-search)."""
-    # TODO 7 (deck s3-w11-d4, fill "recall-fill"): len(set(results[:k]) & set(right)) / len(set(right))
-    return 0.0
+    right = set(right)
+    if not right:
+        return 0.0
+    found = set(results[:k]) & right
+    return len(found) / len(right)
 
 
 def reciprocal_rank(results, right):
     """1 / the position of the FIRST right page, positions from 1; 0 when none is found."""
-    # TODO 8 (deck s3-w11-d4, fill "rr-fill"): go through results with enumerate(results, start=1).
+    right = set(right)
+    for place, name in enumerate(results, start=1):
+        if name in right:
+            return 1.0 / place
     return 0.0
 
 
@@ -50,13 +57,15 @@ def scoreboard(questions, searchers, k=5):
 def main():
     with open(QUESTIONS, encoding="utf-8") as f:
         questions = json.load(f)
-    board = scoreboard(questions, {"keyword": search.keyword, "meaning": search.meaning, "hybrid": search.hybrid})
+    board = scoreboard(questions, {
+                       "keyword": search.keyword, "meaning": search.meaning, "hybrid": search.hybrid})
     print("| searcher | recall@5 | MRR |")
     print("|---|---|---|")
     for name, row in board.items():
         print(f"| {name} | {row['recall']:.2f} | {row['mrr']:.2f} |")
     empty = [q["question"] for q in questions if not q["files"]]
-    print(f"\n{len(empty)} questions have no answer in the notes (left out of the averages).")
+    print(
+        f"\n{len(empty)} questions have no answer in the notes (left out of the averages).")
 
 
 if __name__ == "__main__":
