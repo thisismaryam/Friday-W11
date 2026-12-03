@@ -28,15 +28,17 @@ notes/*.md, *.txt
                     list A ─┐               │
                             ├──► rrf_scores(k=60) ──► hybrid(question) ──► top 5 files
                     list B ─┘
+I used github codespace instead of running the sentence transofrmer on my laptop. 
+here are the results: 
 
 Scoreboard
 searcher	recall@5	MRR
 keyword	0.67	0.50
 meaning	0.67	0.50
-hybrid	1.00	0.57
+hybrid	1.00	0.57   
+
 What surprised me: Hybrid search didn't just win by a little — it hit a perfect 1.00 recall, meaning it found every right page in the top 5. Keyword and meaning search each only got 0.67, so merging them fixed the blind spots each one had on its own.
+
 
 Where keyword won: "What was the password or access code I saved for my project?" — BM25 found locker.md first because it matched the exact token "code".
 Where meaning won: "What health symptoms or concerns have I previously written down?" — No exact words matched, but the vectors put health.md and running.md in the top results.
-
-
