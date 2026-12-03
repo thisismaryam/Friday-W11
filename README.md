@@ -28,17 +28,18 @@ notes/*.md, *.txt
                     list A ─┐               │
                             ├──► rrf_scores(k=60) ──► hybrid(question) ──► top 5 files
                     list B ─┘
-I used github codespace instead of running the sentence transofrmer on my laptop. 
-here are the results: 
+I used a GitHub Codespace for sentence-transformers; this laptop does not need to download or run the model.
 
 Scoreboard
-searcher	recall@5	MRR
-keyword	0.67	0.50
-meaning	0.67	0.50
-hybrid	1.00	0.57   
 
-What surprised me: Hybrid search didn't just win by a little — it hit a perfect 1.00 recall, meaning it found every right page in the top 5. Keyword and meaning search each only got 0.67, so merging them fixed the blind spots each one had on its own.
+| searcher | recall@5 | MRR |
+|---|---:|---:|
+| keyword | 0.67 | 0.50 |
+| meaning | 0.67 | 0.50 |
+| hybrid | 1.00 | 0.57 |
 
+These are the previous Codespaces results for the original three answerable questions. The answer key now has 20 answerable questions and three unanswerable ones, so rerun `python eval/score.py` in Codespaces before treating these numbers as results for the expanded set.
 
-Where keyword won: "What was the password or access code I saved for my project?" — BM25 found locker.md first because it matched the exact token "code".
-Where meaning won: "What health symptoms or concerns have I previously written down?" — No exact words matched, but the vectors put health.md and running.md in the top results.
+Keyword search is useful when a question repeats exact terms from a note; meaning search is useful when the question paraphrases the note. Compare a question where each wins after rescoring the expanded key.
+
+Next week, FRIDAY should use the five returned pages as grounded context and cite the source filenames in its answer.

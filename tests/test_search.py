@@ -96,13 +96,32 @@ def test_rrf_gives_first_place_one_over_61():
 
 
 def test_a_page_in_both_lists_beats_a_page_in_one(monkeypatch):
-    monkeypatch.setattr(search, "keyword", lambda q,
-                        k=5: ["solo.md", "both.md"])
-    monkeypatch.setattr(search, "meaning", lambda q,
-                        k=5: ["other.md", "both.md"])
+    calls = []
+    fusion_k = []
+
+    def keyword(question):
+        calls.append(("keyword", question))
+        return ["solo.md", "both.md"]
+
+    def meaning(question):
+        calls.append(("meaning", question))
+        return ["other.md", "both.md"]
+
+    original_rrf = search.rrf_scores
+
+    def rrf_scores(rankings, k=60):
+        fusion_k.append(k)
+        return original_rrf(rankings, k)
+
+    monkeypatch.setattr(search, "keyword", keyword)
+    monkeypatch.setattr(search, "meaning", meaning)
+    monkeypatch.setattr(search, "rrf_scores", rrf_scores)
     got = search.hybrid("anything", 3)
     assert got[:1] == [
         "both.md"], f"TODO 6: both.md is in both lists, so it should come first, got {got!r}"
+    assert calls == [("keyword", "anything"),
+                     ("meaning", "anything")]
+    assert fusion_k == [60]
 
 
 def test_recall_and_mrr_match_hand_worked_examples():

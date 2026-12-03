@@ -160,10 +160,10 @@ def rrf_scores(rankings, k=60):
     return votes
 
 
-def hybrid(question, k=5, depth=50):
+def hybrid(question, k=5):
     """Hybrid search: keyword and meaning merged by place with RRF (k = 60), the k best file names."""
     votes = rrf_scores(
-        [keyword(question, depth), meaning(question, depth)], k=60)
+        [keyword(question), meaning(question)], k=60)
     fused = sorted(votes.items(), key=lambda x: (-x[1], x[0]))
     return [name for name, v in fused[:k]]
 
